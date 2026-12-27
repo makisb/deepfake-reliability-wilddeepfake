@@ -1,54 +1,91 @@
 ## Overview
 
-Code for the experimental evaluation of deepfake detection on WildDeepfake. The workflow includes detector training, frame-logit export, probability calibration, archive-aware statistical analysis, selective classification, conformal prediction, and frame sampling sensitivity.
+Experimental code for deepfake detection and reliability evaluation on WildDeepfake. The project includes five detector configurations, two fusion strategies, and a complete evaluation pipeline covering classification, archive-aware uncertainty, calibration, selective classification, conformal prediction, and frame sampling.
 
 ## Repository structure
 
 ```text
-deepfake_wilddeepfake.ipynb  # Training and frame-level prediction export
+configs/
+    experiment.yaml           # Dataset, model and training settings
+src/
+    common.py                 # Shared utilities
+    build_manifest.py         # Archive-aware dataset partitioning
+    validate_splits.py        # Partition and manifest checks
+    preprocess_faces.py       # Frame sampling and preprocessing
+    data.py                   # Dataset and transformations
+    models.py                 # Five detector configurations
+    train.py                  # Training, checkpointing and prediction export
 evaluation/
-    analyze.py             # CPU-based evaluation and CSV generation
-    plot.py                # Manuscript figures (vector PDF)
-    requirements.txt        # Evaluation dependencies
+    analyze.py                # Statistical evaluation and metric export
+    tables.py                 # 15 tables in CSV and LaTeX
+    plot.py                   # 12 vector PDF figures
+    requirements.txt          # Evaluation dependencies
+run_experiment.py              # Unified experiment driver
+requirements-training.txt      # Training dependencies
+paper_artifacts.zip            # Generated tables and figures
 ```
 
-## Training and prediction export
+## Model configurations
 
-Open `deepfake_wilddeepfake.ipynb` in Google Colab with a GPU runtime and execute the cells in order. The notebook creates the training configuration and source modules, prepares the dataset, trains the detectors, and exports frame-level logits.
+| Model | Adaptation | Selected learning rate |
+|---|---|---:|
+| EfficientNet-B0 | Full fine-tuning | 1e-5 |
+| ViT-B/16 | Full fine-tuning | 1e-4 |
+| ViT-B/16 | LayerNorm tuning | 1e-3 |
+| CLIP ViT-B/16 | LayerNorm tuning | 1e-3 |
+| DINOv3 ViT-B/16 | LayerNorm tuning | 3e-4 |
 
-The five detector configurations are EfficientNet-B0 (full fine-tuning), ViT-B/16 (full fine-tuning and LayerNorm tuning), CLIP ViT-B/16 (LayerNorm tuning), and DINOv3 ViT-B/16 (LayerNorm tuning). The training seeds are 42, 123, and 2024. The evaluation also constructs simple and validation-weighted CLIP/DINOv3 fusion.
+The training seeds are 42, 123, and 2024. The evaluation additionally constructs simple and validation-weighted fusion of CLIP and DINOv3.
 
-For this experiment, the authentic and manipulated WildDeepfake test folders are repartitioned into training, validation, calibration, and test sets using class-specific TAR archives as groups. This is the experimental partition, not the official benchmark split. Retain the same manifest, split files and split hashes across all model runs. Use the notebooks' 20-frame setting and export the final predictions for all three seeds. The notebook's original post-processing is optional; the scripts below generate the extended evaluation.
+## Training
 
-## Evaluation
+Install the PyTorch and torchvision builds appropriate for the available GPU and install the remaining training dependencies:
 
-The evaluation scripts run on CPU without loading checkpoints or retraining. Python 3.12.16 was used for the evaluation. Install the pinned dependencies:
+```bash
+python -m pip install -r requirements-training.txt
+```
+
+Obtain WildDeepfake from `xingjunm/WildDeepfake`. Place only the original `real_test` and `fake_test` TAR archives in the dataset directory for this experiment. The study repartitions these archives into training, validation, calibration, and test partitions using a fixed seed (2024); it does not use the official benchmark split. Each archive is treated as a class-specific group. DINOv3 requires access to the gated pretrained model on Hugging Face and authentication with an authorized account.
+
+```bash
+hf download xingjunm/WildDeepfake --repo-type dataset \
+  --include "deepfake_in_the_wild/real_test/*" "deepfake_in_the_wild/fake_test/*" \
+  --local-dir work/data/wilddeepfake
+
+python run_experiment.py prepare --dataset-root work/data/wilddeepfake
+python run_experiment.py smoke --device cuda
+python run_experiment.py lr --device cuda
+python run_experiment.py select
+python run_experiment.py final --device cuda
+```
+
+The smoke stage is optional. The learning-rate search and selection use validation AUROC, and the final runs reuse the selected seed-42 checkpoint when available. Change runtime settings in `configs/experiment.yaml`. The output directory is `work/` by default; do not mix outputs produced with different manifests or split definitions. Training requires GPU resources; evaluation does not.
+
+## Evaluation and paper artifacts
+
+Use a separate Python 3.12 environment for the pinned CPU-based evaluation dependencies:
 
 ```bash
 python -m pip install -r evaluation/requirements.txt
+python run_experiment.py evaluate --original work
 ```
 
-Run the evaluation against the output directory from the notebook (or a ZIP containing that directory):
+For archived experiment exports, both directories and ZIP files are supported:
 
 ```bash
-python evaluation/analyze.py --original /path/to/deepfake_exp_work --out results --bootstrap 10000
-python evaluation/plot.py --results results --out figures
+python run_experiment.py evaluate --original original_outputs.zip \
+  --dino dinov3_outputs.zip --verify-original
 ```
 
-If DINOv3 outputs were exported separately, provide the directory or ZIP containing its `seed_42`, `seed_123`, and `seed_2024` directories:
+The optional `--dino` argument is needed only when DINOv3 outputs were saved separately. The optional `--verify-original` checks the archived four-detector metrics against the original stored results. It is not required for fresh training runs.
 
-```bash
-python evaluation/analyze.py --original original_outputs.zip --dino dinov3_outputs.zip --out results --bootstrap 10000
-python evaluation/plot.py --results results --out figures
-```
-
-The expected training export structure is:
+The export format is:
 
 ```text
-deepfake_exp_work/
+work/
     metadata/videos_manifest.csv
     splits/split_hashes.json
-    splits/wilddeepfake/...
+    splits/wilddeepfake/*.csv
     outputs/wilddeepfake/<model>/seed_<seed>/
         config.yaml
         environment.json
@@ -59,20 +96,16 @@ deepfake_exp_work/
         test_wilddeepfake_frames.csv
 ```
 
-Each prediction CSV must provide `video_id`, `frame_index`, `label`, `logit_0`, and `logit_1`. The analysis verifies split hashes, group disjointness, label agreement, 20 frame predictions per sequence, and alignment of the prediction files across all detectors and seeds. If reproducing the original archived four-detector outputs, optionally pass `--verify-original` to compare against `results/metrics_video_level.csv` inside the training export.
+Every prediction CSV must include the sequence ID, frame index, label, and the two logits. Evaluation verifies the split hashes, group disjointness, frame alignment across detector runs, and label consistency. The default bootstrap uses 10,000 paired, class-stratified replicates.
 
-## Generated results
+The evaluation creates three output directories:
 
-| Analysis | Main output files |
+| Directory | Contents |
 |---|---|
-| Dataset and configuration audit | `partition_audit.csv`, `prediction_audit.csv`, `training_configuration.csv`, `training_environment.csv` |
-| Classification performance | `metrics_summary.csv`, `metrics_per_seed.csv`, `fusion_weights.csv` |
-| Archive-aware evaluation | `archive_weighted_summary.csv`, `bootstrap_auroc.csv`, `bootstrap_pairwise.csv` |
-| Probability calibration | `metrics_summary.csv`, `reference_baseline.csv`, `reliability_bins.csv` |
-| Selective classification | `selective_test_rank_summary.csv`, `selective_validation_threshold_summary.csv` |
-| Conformal prediction | `conformal_summary.csv`, `conformal_per_seed.csv` |
-| Frame sampling sensitivity | `frame_budget_summary.csv`, `frame_budget_per_seed.csv` |
+| `results/` | Per-seed metrics, aggregate statistics, audits and prediction summaries |
+| `tables/` | 15 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
+| `figures/` | 12 individual vector PDF figures |
 
-All metrics are reported per seed and/or as the mean and sample standard deviation over the three seeds. The default bootstrap uses 10,000 paired class-stratified replicates, with sequence-level and archive-level resampling. The analysis records input-file hashes, library versions, and the bootstrap seed in `analysis_environment.json`. The plotting script generates separate PDF figures for each experimental analysis.
+The provided `paper_artifacts.zip` contains generated tables and figures from the recorded experiments. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
 
-The dataset, trained weight files, and full prediction exports are not included in this repository. Generate the required exports with the training notebook before running the evaluation scripts.
+The dataset, checkpoints and full frame-level prediction exports are not included. Generate the exports using the training code or supply the archived experimental exports to reproduce the complete evaluation.

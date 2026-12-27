@@ -1,0 +1,12 @@
+# Install PyTorch and torchvision for the machine's CUDA version first.
+torch
+torchvision
+transformers>=5.24.1,<6
+huggingface_hub
+numpy
+pandas==2.2.3
+scikit-learn
+PyYAML==6.0.3
+Pillow
+opencv-python-headless
+tqdm
