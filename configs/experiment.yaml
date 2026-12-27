@@ -1,0 +1,58 @@
+paths:
+  metadata_dir: work/metadata
+  splits_dir: work/splits
+  faces_dir: work/processed_faces
+  outputs_dir: work/outputs
+  pilot_dir: work/outputs_pilot
+
+data:
+  # seed of the group-aware train/validation/calibration/test split (fixed for all training seeds)
+  split_seed: 2024
+  # at most this many equally spaced frames are sampled per sequence
+  frames_per_video: 20
+  # sequences with fewer valid crops are discarded
+  minimum_valid_frames: 5
+  crop_margin: 0.20          # total enlargement of the box in each dimension
+  image_size: 224
+  wilddeepfake_run_mtcnn: false  # WildDeepfake images are already cropped faces
+  mtcnn:
+    min_face_size: 40
+    thresholds: [0.6, 0.7, 0.7]
+    device: cpu            # 'cuda' on Colab
+
+training:
+  # AdamW weight decay
+  weight_decay: 0.0001
+  effective_batch_size: 16
+  max_epochs: 30
+  # early stopping: epochs without improvement in validation AUROC
+  patience: 5
+  grad_clip: 1.0
+  # fraction of the optimizer steps used for linear LR warm-up (then cosine decay)
+  warmup_fraction: 0.05
+  # training seeds (the data split is NOT re-drawn per seed)
+  seeds: [42, 123, 2024]
+  pilot_seed: 42
+  num_workers: 2
+  amp: true                # mixed precision on CUDA
+  pilot_max_epochs: null   # e.g. 8 to shorten the LR search (disables seed-42 pilot reuse)
+  # candidate learning rates per adaptation type: 'full' = full fine-tuning, 'ln' = LayerNorm tuning
+  lr_grid:
+    full: [0.00001, 0.00003, 0.0001]
+    ln:   [0.0001, 0.0003, 0.001]
+
+source_domains: [wilddeepfake]
+external_targets:
+  wilddeepfake: []
+
+models: [efficientnet_b0_full, vit_b16_full, vit_b16_ln, clip_b16_ln, dinov3_b16_ln]
+
+postprocess:
+  # conformal miscoverage levels (nominal coverage 90% and 95%)
+  alphas: [0.10, 0.05]
+  ece_bins: 15
+  # bootstrap replicates for confidence intervals (sequence-level resampling)
+  bootstrap_reps: 10000
+  # models fused by weighted logit averaging (weight chosen on the validation set)
+  fusion_pair: [clip_b16_ln, dinov3_b16_ln]
+  fusion_weights_step: 0.1
