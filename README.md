@@ -22,7 +22,6 @@ evaluation/
     requirements.txt          # Evaluation dependencies
 run_experiment.py              # Unified experiment driver
 requirements-training.txt      # Training dependencies
-paper_artifacts.zip            # Generated tables and figures
 ```
 
 ## Model configurations
@@ -61,7 +60,7 @@ python run_experiment.py final --device cuda
 
 The smoke stage is optional. The learning-rate search and selection use validation AUROC, and the final runs reuse the selected seed-42 checkpoint when available. Change runtime settings in `configs/experiment.yaml`. The output directory is `work/` by default; do not mix outputs produced with different manifests or split definitions. Training requires GPU resources; evaluation does not.
 
-## Evaluation and paper artifacts
+## Evaluation
 
 Use a separate Python 3.12 environment for the pinned CPU-based evaluation dependencies:
 
@@ -106,6 +105,6 @@ The evaluation creates three output directories:
 | `tables/` | 15 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
 | `figures/` | 12 individual vector PDF figures |
 
-The provided `paper_artifacts.zip` contains generated tables and figures from the recorded experiments. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
+The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
 
 The dataset, checkpoints and full frame-level prediction exports are not included. Generate the exports using the training code or supply the archived experimental exports to reproduce the complete evaluation.
