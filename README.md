@@ -1,6 +1,16 @@
+# How Reliable Are Deepfake Detectors? An Experimental Analysis of Calibration and Conformal Prediction
+
+**Gerasimos Vonitsanos and Andreas Kanavos**
+
+- Gerasimos Vonitsanos — Computer Engineering and Informatics Department, University of Patras, Patras, Greece
+- Andreas Kanavos — Department of Informatics, Ionian University, Corfu, Greece
+
+**Submission venue:** [Future Internet](https://www.mdpi.com/journal/futureinternet) (MDPI)  
+**Special Issue:** [AI and Machine Learning in Intelligent Systems](https://www.mdpi.com/journal/futureinternet/special_issues/S7UZ558I10)
+
 ## Overview
 
-Experimental code for deepfake detection and reliability evaluation on WildDeepfake. The project includes five detector configurations, two fusion strategies, and a complete evaluation pipeline covering classification, archive-aware uncertainty, calibration, selective classification, conformal prediction, and frame sampling.
+Source code for the experimental evaluation of five deepfake detector configurations and two fusion strategies on WildDeepfake. The evaluation covers sequence-level classification, archive-weighted performance, paired bootstrap analysis, temperature scaling, logistic calibration, isotonic regression, selective classification, class-conditional conformal prediction, and frame-budget sensitivity.
 
 ## Repository structure
 
@@ -109,3 +119,6 @@ The output directories are generated locally by the evaluation scripts and are n
 
 The dataset, checkpoints and full frame-level prediction exports are not included. Generate the exports using the training code or supply the archived experimental exports to reproduce the complete evaluation.
 
+## License
+
+This repository is distributed under the [Apache License 2.0](LICENSE).
