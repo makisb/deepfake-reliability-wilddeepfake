@@ -7,6 +7,10 @@ import pandas as pd
 import scipy, sklearn
 from scipy.special import expit, log_expit
 from scipy.optimize import minimize_scalar
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score, accuracy_score, balanced_accuracy_score, f1_score, matthews_corrcoef, confusion_matrix
 
 P=argparse.ArgumentParser()
@@ -128,12 +132,38 @@ def aggregate(k):
 fusion_weights=[]; z=aggregate(20);save(fusion_weights,'fusion_weights')
 mr=[]; ts={}; predrows=[]; confrows=[]; selective=[]; selective_val=[]; reliability=[]; group_rows=[]
 yc=meta['calibration'].label.to_numpy(); cg=meta['calibration'].group_id.to_numpy()
+calibration_rows=[]; calibration_losses={}
+CALIBRATION_EPS=1e-6
 # Constant predictor fitted only on calibration prevalence, evaluated on test.
 pc=float(yc.mean())
 save([{'reference':'calibration_prevalence','prob_fake':pc,'auroc':0.5,
        'ap':float(y.mean()),'balanced_accuracy':0.5,
        'nll':float(-np.mean(y*np.log(pc)+(1-y)*np.log1p(-pc))),
        'brier':float(np.mean((pc-y)**2))}],'reference_baseline')
+
+def probability_loss(p,y,eps=CALIBRATION_EPS):
+    # Clip only for comparison NLL; retain original probabilities for other metrics.
+    p=np.clip(p,eps,1-eps)
+    return -(y*np.log(p)+(1-y)*np.log1p(-p))
+
+def compare_calibrators(m,s,cal,d,T):
+    # All calibrators are fitted on the same independent calibration partition.
+    lr=make_pipeline(StandardScaler(),LogisticRegression(C=1.0,solver='lbfgs',max_iter=1000))
+    lr.fit(cal[:,None],yc)
+    iso=IsotonicRegression(increasing=True,out_of_bounds='clip').fit(cal,yc)
+    slope=float(lr.named_steps['logisticregression'].coef_[0,0])
+    predictions={'temperature':expit(d/T),
+                 'logistic':lr.predict_proba(d[:,None])[:,1],
+                 'isotonic':iso.predict(d)}
+    for method,p in predictions.items():
+        loss=probability_loss(p,y)
+        calibration_losses[m,s,method]=loss
+        calibration_rows.append(dict(model=m,seed=s,method=method,
+            nll=loss.mean(),brier=np.mean((p-y)**2),ece=ece(p,y),
+            auroc=roc_auc_score(y,p),balanced_accuracy=balanced_accuracy_score(y,p>=.5),
+            nll_clip_1e4=probability_loss(p,y,eps=1e-4).mean(),
+            incorrect_extreme_count=int(np.sum(((p==0)&(y==1))|((p==1)&(y==0)))),
+            logistic_standardized_slope=slope if method=='logistic' else np.nan))
 
 def quantile(x,alpha):
     k=math.ceil((len(x)+1)*(1-alpha))
@@ -145,6 +175,7 @@ def sets_eval(inc, y, g):
       'avg_set_size':sizes.mean(),'singleton_rate':single.mean(),'correct_singleton':(single&covered).mean(),'wrong_singleton':(single&~covered).mean(),'ambiguous_rate':(sizes==2).mean(),'empty_rate':(sizes==0).mean(),'singleton_accuracy':covered[single].mean() if single.any() else np.nan,'all_sequences_covered_archive_rate':gr.mean()}
 for m,s in itertools.product(models,seeds):
     d=z[m,s,'test']; cal=z[m,s,'calibration']; T=fit(cal,yc); ts[m,s]=T
+    compare_calibrators(m,s,cal,d,T)
     for variant,temperature in [('raw',1.),('scaled',T)]:
         mr.append({'model':m,'seed':s,'variant':variant,'temperature':temperature,**metrics(d,y,temperature)})
         p=expit(d/temperature); conf=np.maximum(p,1-p); ok=(d>=0)==y
@@ -228,10 +259,26 @@ for mode in ['sequence','archive']:
         point=np.mean([roc_auc_score(y,z[m1,s,'test'])-roc_auc_score(y,z[m2,s,'test']) for s in seeds])
         pair.append({'mode':mode,'model_a':m1,'model_b':m2,'difference':point,'ci_low':lo,'ci_high':hi,'bonferroni_low':al,'bonferroni_high':ah,'excludes_zero':lo>0 or hi<0,'adjusted_excludes_zero':al>0 or ah<0})
 save(ci,'bootstrap_auroc');save(pair,'bootstrap_pairwise')
+# W is the final (archive-level) paired resampling matrix. Calibration models
+# remain fixed; differences use the same test observations and training seeds.
+calibration_ci=[]
+adj=.05/(2*len(models)*2)  # two alternatives per configuration, two tails
+for m,method in itertools.product(models,['logistic','isotonic']):
+    delta=np.mean([calibration_losses[m,s,method]-calibration_losses[m,s,'temperature']
+                   for s in seeds],axis=0)
+    boot=(W@delta)/W.sum(axis=1)
+    lo,hi=np.quantile(boot,[.025,.975])
+    al,ah=np.quantile(boot,[adj,1-adj])
+    calibration_ci.append(dict(model=m,method=method,nll_difference=delta.mean(),
+        ci_low=lo,ci_high=hi,bonferroni_low=al,bonferroni_high=ah,
+        adjusted_excludes_zero=bool(al>0 or ah<0),resamples=B))
+save(calibration_ci,'calibration_comparison_bootstrap')
+calibration_df=save(calibration_rows,'calibration_comparison_per_seed')
 def summarize(df,keys,name):
     cols=[c for c in df.select_dtypes('number').columns if c not in keys and c!='seed']
     g=df.groupby(keys,sort=False)[cols].agg(['mean','std']);g.columns=['_'.join(c) for c in g.columns];g.reset_index().to_csv(out/(name+'.csv'),index=False)
 summarize(metrics_df,['model','variant'],'metrics_summary')
+summarize(calibration_df,['model','method'],'calibration_comparison_summary')
 summarize(pd.DataFrame(confrows),['method','model','alpha'],'conformal_summary')
 summarize(pd.DataFrame(selective),['model','target_coverage'],'selective_test_rank_summary')
 summarize(pd.DataFrame(selective_val),['model','validation_target'],'selective_validation_threshold_summary')
@@ -239,3 +286,4 @@ summarize(pd.DataFrame(budget),['model','frames'],'frame_budget_summary')
 summarize(pd.DataFrame(group_rows),['model'],'archive_weighted_summary')
 (out/'analysis_environment.json').write_text(json.dumps({'python':platform.python_version(),'numpy':np.__version__,'pandas':pd.__version__,'scipy':scipy.__version__,'scikit-learn':sklearn.__version__,'bootstrap_seed':20261226,'bootstrap_replicates':B,'input_file_sha256':{'original':a.hashes, **({'dino':b.hashes} if b is not None else {})}},indent=2))
 print('All 45 prediction files aligned; analysis complete.')
+

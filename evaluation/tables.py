@@ -109,6 +109,11 @@ def main():
        ["nll","brier"],("model","variant"))
     ms("calibration_error","Calibration Error and Temperature Scaling",metrics,
        ["ece","temperature"],("model","variant"))
+    alternative=read("calibration_comparison_summary")
+    alternative=alternative[alternative.method!="temperature"].copy()
+    alternative["method"]=alternative.method.map({"logistic":"Logistic","isotonic":"Isotonic"})
+    ms("alternative_calibration","Comparison of Alternative Probability Calibration Methods",alternative,
+       ["nll","brier","ece"],("model","method"))
     ms("selective_classification","Selective Classification at Fixed Test Coverage",read("selective_test_rank_summary"),
        ["actual_coverage","risk","wrong_accepted_rate"],("model","target_coverage"))
     ms("validation_selective","Selective Classification with Validation-Selected Thresholds",
@@ -127,3 +132,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
