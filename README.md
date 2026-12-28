@@ -28,7 +28,7 @@ src/
 evaluation/
     analyze.py                # Statistical evaluation and metric export
     tables.py                 # 16 tables in CSV and LaTeX
-    plot.py                   # 12 vector PDF figures
+    plot.py                   # 13 vector PDF figures
     requirements.txt          # Evaluation dependencies
 run_experiment.py              # Unified experiment driver
 requirements-training.txt      # Training dependencies
@@ -113,7 +113,7 @@ The evaluation creates three output directories:
 |---|---|
 | `results/` | Per-seed metrics, aggregate statistics, audits and prediction summaries |
 | `tables/` | 16 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
-| `figures/` | 12 individual vector PDF figures |
+| `figures/` | 13 individual vector PDF figures and the editable TikZ source for the calibration comparison |
 
 The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
 
