@@ -113,7 +113,7 @@ The evaluation creates three output directories:
 |---|---|
 | `results/` | Per-seed metrics, aggregate statistics, audits and prediction summaries |
 | `tables/` | 16 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
-| `figures/` | 13 individual vector PDF figures and the editable TikZ source for the calibration comparison |
+| `figures/` | 13 individual vector PDF figures |
 
 The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
 
