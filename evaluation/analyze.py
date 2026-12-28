@@ -60,6 +60,13 @@ def save(rows,name):
     d=pd.DataFrame(rows);d.to_csv(out/(name+'.csv'),index=False);return d
 partition=manifest.groupby(['split','label']).agg(sequences=('video_id','size'),archives=('group_id','nunique'),numeric_stems=('stem','nunique')).reset_index()
 partition.to_csv(out/'partition_audit.csv',index=False)
+# Count the preprocessed frames, including training frames, from the merged manifest.
+counts_manifest=pd.read_csv(a.open('metadata/videos_manifest_with_counts.csv'))
+assert counts_manifest.video_id.is_unique
+assert set(counts_manifest.video_id)==set(manifest.video_id)
+assert counts_manifest.accepted.all()
+counts_manifest.groupby('split').n_valid_frames.sum().rename('frames').to_csv(out/'partition_frame_counts.csv')
+
 hashes=json.load(a.open('splits/split_hashes.json'))
 for path,h in hashes.items():
     f='splits/wilddeepfake/'+Path(path).name
