@@ -142,54 +142,5 @@ axs[1].tick_params(axis='y', left=False, labelleft=False)
 fig.supxlabel('NLL difference (alternative minus temperature scaling)', fontsize=11, y=.025)
 fig.subplots_adjust(left=.30, right=.985, bottom=.16, top=.88, wspace=.18)
 
-# Export the same data and axis scales as editable TikZ for the manuscript.
-def calibration_tikz(axes, data):
-    lines = [
-        r'\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small]',
-        r'\definecolor{calLogistic}{HTML}{007D82}',
-        r'\definecolor{calIsotonic}{HTML}{2C5685}',
-    ]
-    for i, label in enumerate(names):
-        lines.append(rf'\node[anchor=east] at (3.85,{6-i*.72:.3f}) {{{label}}};')
-    for ax, method, title, color, marker, left in zip(
-            axes, ['logistic', 'isotonic'], ['Logistic calibration', 'Isotonic regression'],
-            ['calLogistic', 'calIsotonic'], ['circle', 'diamond'], [4.05, 10.02]):
-        width, bottom, top = 5.38, 1.15, 6.40
-        xmin, xmax = ax.get_xlim()
-        def xpos(value):
-            return left + width * (value-xmin)/(xmax-xmin)
-        lines.append(rf'\node[font=\sffamily\bfseries\small] at ({left+width/2:.4f},6.72) {{{title}}};')
-        for tick in ax.get_xticks():
-            if xmin <= tick <= xmax:
-                x = xpos(tick)
-                label = f'{tick:.3g}' if abs(tick) > 1e-10 else '0'
-                lines.extend([
-                    rf'\draw[gray!18] ({x:.4f},{bottom}) -- ({x:.4f},{top});',
-                    rf'\draw[black!75] ({x:.4f},{bottom}) -- ++(0,-.09);',
-                    rf'\node[anchor=north,font=\sffamily\footnotesize] at ({x:.4f},{bottom-.1}) {{$ {label} $}};',
-                ])
-        zero = xpos(0)
-        lines.append(rf'\draw[dashed,gray] ({zero:.4f},{bottom}) -- ({zero:.4f},{top});')
-        lines.append(rf'\draw[black!75] ({left},{top}) -- ({left},{bottom}) -- ({left+width},{bottom});')
-        d = data[data.method == method].set_index('model').loc[models]
-        for i, row in enumerate(d.itertuples()):
-            yy = 6-i*.72
-            lo, hi, point = map(xpos, [row.bonferroni_low, row.bonferroni_high, row.nll_difference])
-            lines.extend([
-                rf'\draw[{color},line width=.85pt] ({lo:.4f},{yy:.3f}) -- ({hi:.4f},{yy:.3f});',
-                rf'\draw[{color},line width=.7pt] ({lo:.4f},{yy-.10:.3f}) -- ({lo:.4f},{yy+.10:.3f});',
-                rf'\draw[{color},line width=.7pt] ({hi:.4f},{yy-.10:.3f}) -- ({hi:.4f},{yy+.10:.3f});',
-            ])
-            if marker == 'circle':
-                lines.append(rf'\fill[{color}] ({point:.4f},{yy:.3f}) circle (2.5pt);')
-            else:
-                lines.append(rf'\fill[{color}] ({point:.4f},{yy+.10:.3f}) -- ({point+.10:.4f},{yy:.3f}) -- ({point:.4f},{yy-.10:.3f}) -- ({point-.10:.4f},{yy:.3f}) -- cycle;')
-    lines.extend([
-        r'\node at (9.72,.35) {NLL difference (alternative minus temperature scaling)};',
-        r'\end{tikzpicture}',
-    ])
-    return '\n'.join(lines) + '\n'
-(args.out / 'Deepfake_Calibration_Differences.tex').write_text(
-    calibration_tikz(axs, calibration_ci), encoding='utf-8')
 save(fig, 'Deepfake_Calibration_Differences')
 print('13 separate vector PDF figures generated.')
