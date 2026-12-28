@@ -17,7 +17,7 @@ src/
     train.py                  # Training, checkpointing and prediction export
 evaluation/
     analyze.py                # Statistical evaluation and metric export
-    tables.py                 # 15 tables in CSV and LaTeX
+    tables.py                 # 16 tables in CSV and LaTeX
     plot.py                   # 12 vector PDF figures
     requirements.txt          # Evaluation dependencies
 run_experiment.py              # Unified experiment driver
@@ -95,16 +95,17 @@ work/
         test_wilddeepfake_frames.csv
 ```
 
-Every prediction CSV must include the sequence ID, frame index, label, and the two logits. Evaluation verifies the split hashes, group disjointness, frame alignment across detector runs, and label consistency. The default bootstrap uses 10,000 paired, class-stratified replicates.
+Every prediction CSV must include the sequence ID, frame index, label, and the two logits. Evaluation verifies the split hashes, group disjointness, frame alignment across detector runs, and label consistency. The default bootstrap uses 10,000 paired, class-stratified replicates. The calibration comparison evaluates temperature scaling, regularized logistic calibration and isotonic regression using the same calibration and test partitions. Per-seed metrics, summaries and paired archive-bootstrap NLL intervals are exported in `calibration_comparison_*.csv`.
 
 The evaluation creates three output directories:
 
 | Directory | Contents |
 |---|---|
 | `results/` | Per-seed metrics, aggregate statistics, audits and prediction summaries |
-| `tables/` | 15 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
+| `tables/` | 16 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
 | `figures/` | 12 individual vector PDF figures |
 
 The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
 
 The dataset, checkpoints and full frame-level prediction exports are not included. Generate the exports using the training code or supply the archived experimental exports to reproduce the complete evaluation.
+
