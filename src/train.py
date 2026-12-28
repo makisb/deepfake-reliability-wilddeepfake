@@ -15,7 +15,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 import yaml
 
-from .common import MODEL_SPECS, load_config, set_seed, target_split, write_json
+from .common import MODEL_SPECS, load_config, set_seed, write_json
 from .data import (FrameDataset, build_transforms, load_manifests, select_frames,
                    video_class_weights)
 from .models import apply_adaptation, build_model, get_device, trainable_state_dict
@@ -68,10 +68,10 @@ def export_frames_csv(model, df, transform, device, path, meta: dict, **kw):
     out.to_csv(path, index=False)
 
 
-# Export frame-level logits for validation, calibration and each evaluation target (in-domain test, external sets).
+# Export frame-level logits for validation, calibration, and test.
 def export_all(cfg, run_dir: Path, source: str, model_name: str, seed: int, model, tf_eval,
                device, videos, frames, smoke_n: int | None, num_workers: int, amp: bool = False):
-    """validation / calibration / in-domain test / external test logits."""
+    """Export validation, calibration, and WildDeepfake test logits."""
     def sub(df):
         return subsample_videos(df, smoke_n) if smoke_n else df
     base = dict(source_domain=source, model=model_name, seed=seed)
@@ -79,11 +79,9 @@ def export_all(cfg, run_dir: Path, source: str, model_name: str, seed: int, mode
         df = sub(select_frames(videos, frames, source, split))
         export_frames_csv(model, df, tf_eval, device, run_dir / f"{split}_frames.csv",
                           dict(base, target_dataset=source, split=split), num_workers=num_workers, amp=amp)
-    targets = [source] + cfg["external_targets"][source]
-    for tgt in targets:
-        df = sub(select_frames(videos, frames, tgt, target_split(tgt)))
-        export_frames_csv(model, df, tf_eval, device, run_dir / f"test_{tgt}_frames.csv",
-                          dict(base, target_dataset=tgt, split="test"), num_workers=num_workers, amp=amp)
+    df = sub(select_frames(videos, frames, source, "test"))
+    export_frames_csv(model, df, tf_eval, device, run_dir / f"test_{source}_frames.csv",
+                      dict(base, target_dataset=source, split="test"), num_workers=num_workers, amp=amp)
 
 
 # Restore the best checkpoint saved during training.

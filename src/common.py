@@ -11,19 +11,6 @@ MANIPULATED = 1
 
 IMG_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
-# Experimental "domains" = views over the physical-video manifest.
-DOMAINS = {
-    "ffpp_mixed": dict(
-        dataset="ffpp",
-        manipulations=["original", "Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures"]),
-    "ffpp_faceshifter": dict(
-        dataset="ffpp",
-        manipulations=["original", "FaceShifter"]),
-    "celebdf": dict(dataset="celebdf", manipulations=None),
-    "dfgc": dict(dataset="dfgc", manipulations=None),
-    "wilddeepfake": dict(dataset="wilddeepfake", manipulations=None),
-}
-
 MODEL_SPECS = {
     # name: (family, adaptation)
     "efficientnet_b0_full": ("efficientnet_b0", "full"),
@@ -84,18 +71,10 @@ def is_image_member(member) -> bool:
     return os.path.splitext(base)[1].lower() in IMG_EXTS
 
 
-# Boolean mask of the manifest rows that belong to `domain` (dataset and, if specified, manipulation types).
 def domain_mask(manifest, domain: str):
-    spec = DOMAINS[domain]
-    m = manifest["dataset"] == spec["dataset"]
-    if spec["manipulations"] is not None:
-        m &= manifest["manipulation"].isin(spec["manipulations"])
-    return m
-
-
-def target_split(domain: str, split: str = "test") -> str:
-    """Split used when a domain is the *evaluation target*."""
-    return "external" if domain == "dfgc" else split
+    if domain != "wilddeepfake":
+        raise ValueError(f"Unknown dataset: {domain}")
+    return manifest["dataset"] == domain
 
 
 def write_json(obj, path) -> None:
