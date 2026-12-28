@@ -27,7 +27,7 @@ src/
     train.py                  # Training, checkpointing and prediction export
 evaluation/
     analyze.py                # Statistical evaluation and metric export
-    tables.py                 # 16 tables in CSV and LaTeX
+    tables.py                 # 15 tables in CSV and LaTeX
     plot.py                   # 13 vector PDF figures
     requirements.txt          # Evaluation dependencies
 run_experiment.py              # Unified experiment driver
@@ -93,6 +93,7 @@ The export format is:
 ```text
 work/
     metadata/videos_manifest.csv
+    metadata/videos_manifest_with_counts.csv
     splits/split_hashes.json
     splits/wilddeepfake/*.csv
     outputs/wilddeepfake/<model>/seed_<seed>/
@@ -112,10 +113,10 @@ The evaluation creates three output directories:
 | Directory | Contents |
 |---|---|
 | `results/` | Per-seed metrics, aggregate statistics, audits and prediction summaries |
-| `tables/` | 16 LaTeX tables, corresponding CSVs, and combined `tables.tex` |
-| `figures/` | 13 individual vector PDF figures |
+| `tables/` | 15 manuscript tables in LaTeX, corresponding CSVs, and combined `tables.tex` |
+| `figures/` | 13 vector PDF figures with the manuscript filenames |
 
-The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator emits numerical values with four-decimal formatting in LaTeX and full precision in the CSV files.
+The output directories are generated locally by the evaluation scripts and are not tracked in the repository. The table generator reproduces the manuscript table layouts and calculated values, retaining full numerical precision in the CSV files.
 
 The dataset, checkpoints and full frame-level prediction exports are not included. Generate the exports using the training code or supply the archived experimental exports to reproduce the complete evaluation.
 
